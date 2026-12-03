@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "Restaurant": {
+      "title": "Restaurant",
+      "description": "Core restaurant profile, guest Wi-Fi credentials, currency, and tax configuration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "wifiSsid": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "wifiPassword": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "currency": { "type": "string", "enum": ["INR", "USD", "EUR", "GBP"] },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 4 },
+        "taxRate": { "type": "number" },
+        "loyaltyGoal": { "type": "number" },
+        "loyaltyRewardText": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "wifiSsid", "wifiPassword", "currency", "currencySymbol", "taxRate", "loyaltyGoal", "loyaltyRewardText", "updatedAt"]
+    },
+    "Table": {
+      "title": "Table",
+      "description": "Physical dining table with QR token, live floor status, and loyalty balance.",
+      "type": "object",
+      "properties": {
+        "tableNumber": { "type": "string", "pattern": "^T0[1-9]|T[1-9][0-9]$", "maxLength": 6 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "seats": { "type": "number" },
+        "qrToken": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 4, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["free", "occupied", "needs_help", "waiter_here"] },
+        "loyaltyPoints": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tableNumber", "label", "seats", "qrToken", "status", "loyaltyPoints", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Dish or beverage available on the Guest QR Menu with kitchen station routing.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["Starters", "Mains", "Desserts", "Drinks"] },
+        "price": { "type": "number" },
+        "station": { "type": "string", "enum": ["grill", "fry", "bar"] },
+        "allergens": { "type": "array" },
+        "spiceLevel": { "type": "number" },
+        "sizes": { "type": "object" },
+        "promoBadge": { "type": "string", "maxLength": 32 },
+        "imageUrl": { "type": "string", "maxLength": 240 },
+        "available": { "type": "boolean" },
+        "isVeg": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "price", "station", "allergens", "spiceLevel", "sizes", "available", "isVeg", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Table self-order ticket routed through staff confirmation to Kitchen Display stations.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "tableId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 16 },
+        "tableNumber": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "qrToken": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "preparing", "ready", "served", "paid"] },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "tipAmount": { "type": "number" },
+        "tipPercent": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "splitCount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["none", "cash", "bank", "card", "upi"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "tableId", "tableNumber", "qrToken", "status", "items", "subtotal", "tipAmount", "tipPercent", "totalAmount", "splitCount", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "WaiterCall": {
+      "title": "WaiterCall",
+      "description": "One-tap call waiter request with live two-way status between Guest phone and Floor tablet.",
+      "type": "object",
+      "properties": {
+        "tableId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 16 },
+        "tableNumber": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "qrToken": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "acknowledged", "resolved"] },
+        "reason": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tableId", "tableNumber", "qrToken", "status", "reason", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Completed payment transaction from Split & Pay flow.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "tableId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 16 },
+        "tableNumber": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "splitCount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "tipAmount": { "type": "number" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["cash", "card", "upi", "bank"] },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "tableId", "tableNumber", "splitCount", "subtotal", "tipAmount", "amount", "method", "status", "createdAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Isolated PII email receipt dispatch record readable strictly by verified admins.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "receiptNumber": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "tableNumber": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "guestEmail": { "type": "string", "format": "email", "maxLength": 120 },
+        "subtotal": { "type": "number" },
+        "tipAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "method": { "type": "string", "enum": ["cash", "card", "upi", "bank"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "receiptNumber", "tableNumber", "guestEmail", "subtotal", "tipAmount", "totalAmount", "method", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Post-payment 5-star guest meal rating and optional short feedback.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "tableNumber": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "tableNumber", "rating", "comment", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Trusted admin role assignment document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "manager", "staff"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/restaurants/{restaurantId}": {
+      "schema": { "$ref": "#/entities/Restaurant" },
+      "description": "Restaurant configuration including Wi-Fi credentials and loyalty goal."
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/Table" },
+      "description": "Live dining room tables (T01–T08) with QR tokens and statuses."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Menu catalog with categories, allergens, spice levels, sizes, deals, and KDS station tags."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Live table orders routed through Floor confirmation to KDS stations."
+    },
+    "/waiterCalls/{callId}": {
+      "schema": { "$ref": "#/entities/WaiterCall" },
+      "description": "Real-time guest waiter bell calls and staff acknowledgment state."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Completed table payment and split-bill records."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Isolated PII email receipt records accessible only to verified admins."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Post-payment 5-star guest reviews."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Trusted staff/admin role directory."
+    }
+  }
+}

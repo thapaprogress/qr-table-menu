@@ -1,0 +1,381 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'deepakjungthapa51@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidRestaurant(data) {
+      return data.keys().hasAll([
+          'name', 'wifiSsid', 'wifiPassword', 'currency', 'currencySymbol',
+          'taxRate', 'loyaltyGoal', 'loyaltyRewardText', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'wifiSsid', 'wifiPassword', 'currency', 'currencySymbol',
+          'taxRate', 'loyaltyGoal', 'loyaltyRewardText', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.wifiSsid is string && data.wifiSsid.size() >= 1 && data.wifiSsid.size() <= 64
+        && data.wifiPassword is string && data.wifiPassword.size() >= 1 && data.wifiPassword.size() <= 64
+        && data.currency in ['INR', 'USD', 'EUR', 'GBP']
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 4
+        && data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 30
+        && data.loyaltyGoal is number && data.loyaltyGoal >= 50 && data.loyaltyGoal <= 10000
+        && data.loyaltyRewardText is string && data.loyaltyRewardText.size() >= 1 && data.loyaltyRewardText.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTable(data) {
+      return data.keys().hasAll([
+          'tableNumber', 'label', 'seats', 'qrToken', 'status', 'loyaltyPoints', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tableNumber', 'label', 'seats', 'qrToken', 'status', 'loyaltyPoints', 'updatedAt'
+        ])
+        && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 6
+        && data.tableNumber.matches('^T[0-9]{1,3}$')
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 24
+        && data.seats is number && data.seats >= 1 && data.seats <= 24
+        && data.qrToken is string && data.qrToken.size() >= 4 && data.qrToken.size() <= 40
+        && data.qrToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['free', 'occupied', 'needs_help', 'waiter_here']
+        && data.loyaltyPoints is number && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'name', 'description', 'category', 'price', 'station',
+          'allergens', 'spiceLevel', 'sizes', 'promoBadge', 'imageUrl',
+          'available', 'isVeg', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'description', 'category', 'price', 'station',
+          'allergens', 'spiceLevel', 'sizes', 'promoBadge', 'imageUrl',
+          'available', 'isVeg', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 240
+        && data.category in ['Starters', 'Mains', 'Desserts', 'Drinks']
+        && data.price is number && data.price > 0 && data.price <= 50000
+        && data.station in ['grill', 'fry', 'bar']
+        && data.allergens is list && data.allergens.size() <= 8
+        && (data.allergens.size() == 0 || (data.allergens[0] is string && data.allergens[0].size() <= 40))
+        && data.spiceLevel is number && data.spiceLevel >= 0 && data.spiceLevel <= 3
+        && data.sizes is map && data.sizes.keys().hasOnly(['S', 'M', 'L'])
+        && data.promoBadge is string && data.promoBadge.size() <= 32
+        && data.imageUrl is string && data.imageUrl.size() <= 240
+        && data.available is bool
+        && data.isVeg is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'tableId', 'tableNumber', 'qrToken', 'status',
+          'items', 'subtotal', 'tipAmount', 'tipPercent', 'totalAmount',
+          'splitCount', 'paymentMethod', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'tableId', 'tableNumber', 'qrToken', 'status',
+          'items', 'subtotal', 'tipAmount', 'tipPercent', 'totalAmount',
+          'splitCount', 'paymentMethod', 'createdAt', 'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 2 && data.orderNumber.size() <= 12
+        && isValidId(data.tableId)
+        && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 10
+        && data.qrToken is string && data.qrToken.size() >= 4 && data.qrToken.size() <= 40
+        && data.qrToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['pending', 'confirmed', 'preparing', 'ready', 'served', 'paid']
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
+        && data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 100000
+        && data.tipPercent is number && data.tipPercent >= 0 && data.tipPercent <= 50
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 600000
+        && data.splitCount is number && data.splitCount >= 1 && data.splitCount <= 20
+        && data.paymentMethod in ['none', 'cash', 'bank', 'card', 'upi']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWaiterCall(data) {
+      return data.keys().hasAll([
+          'tableId', 'tableNumber', 'qrToken', 'status', 'reason', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tableId', 'tableNumber', 'qrToken', 'status', 'reason', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.tableId)
+        && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 10
+        && data.qrToken is string && data.qrToken.size() >= 4 && data.qrToken.size() <= 40
+        && data.qrToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['active', 'acknowledged', 'resolved']
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'orderId', 'tableId', 'tableNumber', 'splitCount',
+          'subtotal', 'tipAmount', 'amount', 'method', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'tableId', 'tableNumber', 'splitCount',
+          'subtotal', 'tipAmount', 'amount', 'method', 'status', 'createdAt'
+        ])
+        && isValidId(data.orderId)
+        && isValidId(data.tableId)
+        && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 10
+        && data.splitCount is number && data.splitCount >= 1 && data.splitCount <= 20
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
+        && data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 100000
+        && data.amount is number && data.amount > 0 && data.amount <= 600000
+        && data.method in ['cash', 'card', 'upi', 'bank']
+        && data.status == 'completed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+          'orderId', 'receiptNumber', 'tableNumber', 'guestEmail',
+          'subtotal', 'tipAmount', 'totalAmount', 'method', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'receiptNumber', 'tableNumber', 'guestEmail',
+          'subtotal', 'tipAmount', 'totalAmount', 'method', 'createdAt'
+        ])
+        && isValidId(data.orderId)
+        && data.receiptNumber is string && data.receiptNumber.size() >= 2 && data.receiptNumber.size() <= 24
+        && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 10
+        && data.guestEmail is string && data.guestEmail.size() >= 3 && data.guestEmail.size() <= 120
+        && data.guestEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
+        && data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 100000
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 600000
+        && data.method in ['cash', 'card', 'upi', 'bank']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['orderId', 'tableNumber', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'tableNumber', 'rating', 'comment', 'createdAt'])
+        && isValidId(data.orderId)
+        && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 10
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.role in ['admin', 'manager', 'staff']
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Connection Probe
+    // -------------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Restaurants (Public read for Guest Wi-Fi & Currency; Admin-only writes)
+    // -------------------------------------------------------------------------
+    match /restaurants/{restaurantId} {
+      allow get: if isValidId(restaurantId);
+      allow list: if resource.data.name is string;
+      allow create: if isAdmin() && isValidId(restaurantId) && isValidRestaurant(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(restaurantId) && isValidRestaurant(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(restaurantId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Menu Items (Public QR Menu read; Admin-only catalog management)
+    // -------------------------------------------------------------------------
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.category in ['Starters', 'Mains', 'Desserts', 'Drinks'];
+      allow create: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tables (Live Floor Map T01-T08; Guests & Floor update operational status)
+    // -------------------------------------------------------------------------
+    match /tables/{tableId} {
+      allow get: if isValidId(tableId);
+      allow list: if resource.data.status in ['free', 'occupied', 'needs_help', 'waiter_here'];
+      allow create: if isValidId(tableId) && isValidTable(incoming()) && incoming().updatedAt == request.time
+        && (isAdmin() || tableId.matches('^T0[1-8]$'));
+      allow update: if isValidId(tableId) && isValidTable(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          incoming().tableNumber == existing().tableNumber &&
+          incoming().qrToken == existing().qrToken &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'loyaltyPoints', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(tableId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Orders (Self-Order -> Floor Confirm -> KDS Complete -> Split & Pay)
+    // -------------------------------------------------------------------------
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if resource.data.status in ['pending', 'confirmed', 'preparing', 'ready', 'served', 'paid'];
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().status == 'pending');
+      allow update: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().tableId == existing().tableId
+        && incoming().qrToken == existing().qrToken
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'paid' && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'items', 'updatedAt']) &&
+                incoming().status in ['confirmed', 'preparing', 'ready', 'served']
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'tipAmount', 'tipPercent', 'totalAmount', 'splitCount', 'paymentMethod', 'updatedAt'
+                ]) &&
+                incoming().status == 'paid' &&
+                incoming().paymentMethod in ['cash', 'bank', 'card', 'upi']
+              )
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Waiter Calls (One-tap bell -> Floor acknowledges -> Resolved)
+    // -------------------------------------------------------------------------
+    match /waiterCalls/{callId} {
+      allow get: if isValidId(callId);
+      allow list: if resource.data.status in ['active', 'acknowledged', 'resolved'];
+      allow create: if isValidId(callId)
+        && isValidWaiterCall(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(callId)
+        && isValidWaiterCall(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().tableId == existing().tableId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'resolved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            incoming().status in ['acknowledged', 'resolved']
+          )
+        );
+      allow delete: if isAdmin() && isValidId(callId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Payments (Immutable payment ledger linked to existing order)
+    // -------------------------------------------------------------------------
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId);
+      allow list: if resource.data.status == 'completed';
+      allow create: if isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Receipts (Isolated PII: Write-only for guests; Read strictly Admin-only)
+    // -------------------------------------------------------------------------
+    match /receipts/{receiptId} {
+      allow get: if isAdmin() && isValidId(receiptId);
+      allow list: if isAdmin();
+      allow create: if isValidId(receiptId)
+        && isValidReceipt(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(receiptId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Reviews (Post-payment 5-star meal ratings)
+    // -------------------------------------------------------------------------
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+      allow create: if isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Admins (Trusted staff/manager registry)
+    // -------------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isAdmin() && isValidId(uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(uid) && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}

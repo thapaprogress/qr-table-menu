@@ -1,0 +1,6 @@
+{
+  "name": "Spice Garden Restaurant OS",
+  "description": "All-in-one real-time restaurant platform uniting Guest QR Menu & Split-Pay, Live Floor Map & Waiter Calls, Kitchen Display System (KDS), and Manager Analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
