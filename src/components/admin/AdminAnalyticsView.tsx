@@ -10,15 +10,18 @@ import {
 } from 'recharts';
 import { Download, FileText, Printer, Star } from 'lucide-react';
 import { printZReport } from '../../lib/print';
+import { TableOccupancyHeatmap } from './TableOccupancyHeatmap';
 import type {
   OrderRecord,
   PaymentRecord,
   RestaurantConfig,
   ReviewRecord,
+  TableRecord,
 } from '../../types';
 
 interface AdminAnalyticsViewProps {
   restaurant: RestaurantConfig;
+  tables: TableRecord[];
   orders: OrderRecord[];
   payments: PaymentRecord[];
   reviews: ReviewRecord[];
@@ -26,14 +29,17 @@ interface AdminAnalyticsViewProps {
     reportType: 'orders' | 'payments' | 'reviews' | 'zreport',
     customZRows?: { metric: string; value: string; notes: string }[]
   ) => Promise<void>;
+  onNavigateFloor?: () => void;
 }
 
 export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
   restaurant,
+  tables,
   orders,
   payments,
   reviews,
   onExportCsv,
+  onNavigateFloor,
 }) => {
   const totalRevenue = useMemo(
     () => payments.reduce((sum, p) => sum + p.amount, 0),
@@ -177,7 +183,7 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
         <div>
           <h1 className="text-2xl font-bold text-[#171514]">Analytics, Z-Report &amp; Reviews</h1>
           <p className="text-sm text-[#67625D]">
-            Live revenue by station, End-of-Day Shift Closeout Z-Report, and verified dining ratings.
+            Live table occupancy heatmap, station revenue, End-of-Day Z-Report, and verified dining ratings.
           </p>
         </div>
 
@@ -246,6 +252,15 @@ export const AdminAnalyticsView: React.FC<AdminAnalyticsViewProps> = ({
           <p className="text-xs text-[#67625D]">Based on {reviews.length} table reviews</p>
         </div>
       </div>
+
+      {/* D3 Table Occupancy & Turnover Floor Heatmap */}
+      <TableOccupancyHeatmap
+        restaurant={restaurant}
+        tables={tables}
+        orders={orders}
+        payments={payments}
+        onNavigateFloor={onNavigateFloor}
+      />
 
       {/* End-of-Day Shift Closeout (Z-Report) */}
       <section className="bg-white border border-[#E6E1DA] rounded-2xl p-5 sm:p-6 space-y-5">

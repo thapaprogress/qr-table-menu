@@ -437,10 +437,12 @@ export const AdminPortalShell: React.FC<AdminPortalShellProps> = ({
           {activeSection === 'analytics' && (
             <AdminAnalyticsView
               restaurant={restaurant}
+              tables={tables}
               orders={orders}
               payments={payments}
               reviews={reviews}
               onExportCsv={onExportCsv}
+              onNavigateFloor={() => onChangeSection('floor')}
             />
           )}
 
