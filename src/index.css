@@ -13,6 +13,10 @@
 }
 
 @layer base {
+  :root {
+    --brand-accent: #7D1D34;
+  }
+
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;

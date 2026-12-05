@@ -31,10 +31,14 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function normalizedEmailKey(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'deepakjungthapa51@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        request.auth.token.email.lower() == 'deepakjungthapa51@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(normalizedEmailKey(request.auth.token.email)))
       );
     }
 
@@ -43,14 +47,19 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     function isValidRestaurant(data) {
       return data.keys().hasAll([
-          'name', 'wifiSsid', 'wifiPassword', 'currency', 'currencySymbol',
-          'taxRate', 'loyaltyGoal', 'loyaltyRewardText', 'updatedAt'
+          'name', 'tagline', 'heroTitle', 'accentColor', 'wifiSsid', 'wifiPassword',
+          'currency', 'currencySymbol', 'taxRate', 'loyaltyGoal', 'loyaltyRewardText',
+          'autoConfirmOrders', 'estimatedPrepMinutes', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'name', 'wifiSsid', 'wifiPassword', 'currency', 'currencySymbol',
-          'taxRate', 'loyaltyGoal', 'loyaltyRewardText', 'updatedAt'
+          'name', 'tagline', 'heroTitle', 'accentColor', 'wifiSsid', 'wifiPassword',
+          'currency', 'currencySymbol', 'taxRate', 'loyaltyGoal', 'loyaltyRewardText',
+          'autoConfirmOrders', 'estimatedPrepMinutes', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 140
+        && data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 100
+        && data.accentColor in ['#7D1D34', '#1F4E3D', '#24346B', '#6B4423']
         && data.wifiSsid is string && data.wifiSsid.size() >= 1 && data.wifiSsid.size() <= 64
         && data.wifiPassword is string && data.wifiPassword.size() >= 1 && data.wifiPassword.size() <= 64
         && data.currency in ['INR', 'USD', 'EUR', 'GBP']
@@ -58,6 +67,8 @@ service cloud.firestore {
         && data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 30
         && data.loyaltyGoal is number && data.loyaltyGoal >= 50 && data.loyaltyGoal <= 10000
         && data.loyaltyRewardText is string && data.loyaltyRewardText.size() >= 1 && data.loyaltyRewardText.size() <= 80
+        && data.autoConfirmOrders is bool
+        && data.estimatedPrepMinutes is number && data.estimatedPrepMinutes >= 5 && data.estimatedPrepMinutes <= 90
         && data.updatedAt is timestamp;
     }
 
@@ -66,7 +77,8 @@ service cloud.firestore {
           'tableNumber', 'label', 'seats', 'qrToken', 'status', 'loyaltyPoints', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'tableNumber', 'label', 'seats', 'qrToken', 'status', 'loyaltyPoints', 'updatedAt'
+          'tableNumber', 'label', 'seats', 'qrToken', 'status', 'loyaltyPoints',
+          'zone', 'assignedWaiter', 'posX', 'posY', 'shape', 'updatedAt'
         ])
         && data.tableNumber is string && data.tableNumber.size() >= 2 && data.tableNumber.size() <= 6
         && data.tableNumber.matches('^T[0-9]{1,3}$')
@@ -76,6 +88,11 @@ service cloud.firestore {
         && data.qrToken.matches('^[a-zA-Z0-9_\\-]+$')
         && data.status in ['free', 'occupied', 'needs_help', 'waiter_here']
         && data.loyaltyPoints is number && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 100000
+        && (!('zone' in data) || data.zone in ['Main Hall', 'Patio', 'VIP'])
+        && (!('assignedWaiter' in data) || (data.assignedWaiter is string && data.assignedWaiter.size() <= 40))
+        && (!('posX' in data) || (data.posX is number && data.posX >= 0 && data.posX <= 100))
+        && (!('posY' in data) || (data.posY is number && data.posY >= 0 && data.posY <= 100))
+        && (!('shape' in data) || data.shape in ['square', 'round', 'rect'])
         && data.updatedAt is timestamp;
     }
 
@@ -88,7 +105,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'name', 'description', 'category', 'price', 'station',
           'allergens', 'spiceLevel', 'sizes', 'promoBadge', 'imageUrl',
-          'available', 'isVeg', 'updatedAt'
+          'available', 'isVeg', 'stockCount', 'modifiers', 'course', 'translations', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.description is string && data.description.size() <= 240
@@ -100,22 +117,29 @@ service cloud.firestore {
         && data.spiceLevel is number && data.spiceLevel >= 0 && data.spiceLevel <= 3
         && data.sizes is map && data.sizes.keys().hasOnly(['S', 'M', 'L'])
         && data.promoBadge is string && data.promoBadge.size() <= 32
-        && data.imageUrl is string && data.imageUrl.size() <= 240
+        && data.imageUrl is string && data.imageUrl.size() <= 120000
         && data.available is bool
         && data.isVeg is bool
+        && (!('stockCount' in data) || (data.stockCount is number && data.stockCount >= -1 && data.stockCount <= 5000))
+        && (!('modifiers' in data) || (data.modifiers is list && data.modifiers.size() <= 10 && (data.modifiers.size() == 0 || data.modifiers[0] is map)))
+        && (!('course' in data) || data.course in ['starter', 'main', 'dessert', 'drink'])
+        && (!('translations' in data) || (data.translations is map && data.translations.keys().hasOnly(['hi', 'ne'])))
         && data.updatedAt is timestamp;
     }
 
     function isValidOrder(data) {
       return data.keys().hasAll([
           'orderNumber', 'tableId', 'tableNumber', 'qrToken', 'status',
+          'isRush', 'estimatedMinutes', 'bumpedAtMs',
           'items', 'subtotal', 'tipAmount', 'tipPercent', 'totalAmount',
           'splitCount', 'paymentMethod', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'orderNumber', 'tableId', 'tableNumber', 'qrToken', 'status',
+          'isRush', 'estimatedMinutes', 'bumpedAtMs',
           'items', 'subtotal', 'tipAmount', 'tipPercent', 'totalAmount',
-          'splitCount', 'paymentMethod', 'createdAt', 'updatedAt'
+          'splitCount', 'paymentMethod', 'notes', 'courseHold', 'promoCode',
+          'discountAmount', 'paidLineIds', 'createdAt', 'updatedAt'
         ])
         && data.orderNumber is string && data.orderNumber.size() >= 2 && data.orderNumber.size() <= 12
         && isValidId(data.tableId)
@@ -123,7 +147,10 @@ service cloud.firestore {
         && data.qrToken is string && data.qrToken.size() >= 4 && data.qrToken.size() <= 40
         && data.qrToken.matches('^[a-zA-Z0-9_\\-]+$')
         && data.status in ['pending', 'confirmed', 'preparing', 'ready', 'served', 'paid']
-        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.isRush is bool
+        && data.estimatedMinutes is number && data.estimatedMinutes >= 2 && data.estimatedMinutes <= 120
+        && data.bumpedAtMs is number && data.bumpedAtMs >= 0
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 40
         && data.items[0] is map
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
         && data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 100000
@@ -131,6 +158,11 @@ service cloud.firestore {
         && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 600000
         && data.splitCount is number && data.splitCount >= 1 && data.splitCount <= 20
         && data.paymentMethod in ['none', 'cash', 'bank', 'card', 'upi']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 200))
+        && (!('courseHold' in data) || data.courseHold is bool)
+        && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 32))
+        && (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 250000))
+        && (!('paidLineIds' in data) || (data.paidLineIds is list && data.paidLineIds.size() <= 40 && (data.paidLineIds.size() == 0 || data.paidLineIds[0] is string)))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -205,11 +237,52 @@ service cloud.firestore {
     }
 
     function isValidAdmin(data) {
-      return data.keys().hasAll(['email', 'role', 'createdAt'])
-        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+      return data.keys().hasAll(['email', 'name', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'createdAt'])
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
-        && data.role in ['admin', 'manager', 'staff']
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role in ['owner', 'admin', 'kitchen_lead']
         && data.createdAt is timestamp;
+    }
+
+    function isValidPromoCode(data) {
+      return data.keys().hasAll([
+          'code', 'label', 'type', 'value', 'minOrder',
+          'happyHourStart', 'happyHourEnd', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'label', 'type', 'value', 'minOrder',
+          'happyHourStart', 'happyHourEnd', 'active', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 24
+        && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.type in ['percent', 'flat']
+        && data.value is number && data.value > 0 && data.value <= 50000
+        && data.minOrder is number && data.minOrder >= 0 && data.minOrder <= 100000
+        && data.happyHourStart is number && data.happyHourStart >= -1 && data.happyHourStart <= 23
+        && data.happyHourEnd is number && data.happyHourEnd >= -1 && data.happyHourEnd <= 23
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWaitlistEntry(data) {
+      return data.keys().hasAll([
+          'guestName', 'partySize', 'contactNote', 'status',
+          'estimatedWaitMins', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'guestName', 'partySize', 'contactNote', 'status',
+          'estimatedWaitMins', 'createdAt', 'updatedAt'
+        ])
+        && data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 60
+        && data.partySize is number && data.partySize >= 1 && data.partySize <= 20
+        && data.contactNote is string && data.contactNote.size() <= 60
+        && data.status in ['waiting', 'notified', 'seated', 'cancelled']
+        && data.estimatedWaitMins is number && data.estimatedWaitMins >= 1 && data.estimatedWaitMins <= 180
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // -------------------------------------------------------------------------
@@ -220,33 +293,42 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Restaurants (Public read for Guest Wi-Fi & Currency; Admin-only writes)
+    // Restaurants (Public read for Guest CMS/Wi-Fi; Strictly Admin-only writes)
     // -------------------------------------------------------------------------
     match /restaurants/{restaurantId} {
       allow get: if isValidId(restaurantId);
-      allow list: if resource.data.name is string;
+      allow list: if isAdmin() || resource.data.taxRate >= 0;
       allow create: if isAdmin() && isValidId(restaurantId) && isValidRestaurant(incoming()) && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(restaurantId) && isValidRestaurant(incoming()) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(restaurantId);
     }
 
     // -------------------------------------------------------------------------
-    // Menu Items (Public QR Menu read; Admin-only catalog management)
+    // Menu Items (Public QR Menu read; Admin CRUD + Guest finite stock decrement)
     // -------------------------------------------------------------------------
     match /menuItems/{itemId} {
       allow get: if isValidId(itemId);
-      allow list: if resource.data.category in ['Starters', 'Mains', 'Desserts', 'Drinks'];
+      allow list: if isAdmin() || (resource.data.price >= 0 && resource.data.price <= 50000);
       allow create: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isValidMenuItem(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          'stockCount' in existing() &&
+          existing().stockCount > 0 &&
+          incoming().stockCount >= 0 &&
+          incoming().stockCount < existing().stockCount &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stockCount', 'available', 'updatedAt'])
+        )
+      );
       allow delete: if isAdmin() && isValidId(itemId);
     }
 
     // -------------------------------------------------------------------------
-    // Tables (Live Floor Map T01-T08; Guests & Floor update operational status)
+    // Tables (Admin full CRUD; Guests may only signal occupied/needs_help/free)
     // -------------------------------------------------------------------------
     match /tables/{tableId} {
       allow get: if isValidId(tableId);
-      allow list: if resource.data.status in ['free', 'occupied', 'needs_help', 'waiter_here'];
+      allow list: if isAdmin() || (resource.data.seats >= 1 && resource.data.seats <= 24);
       allow create: if isValidId(tableId) && isValidTable(incoming()) && incoming().updatedAt == request.time
         && (isAdmin() || tableId.matches('^T0[1-8]$'));
       allow update: if isValidId(tableId) && isValidTable(incoming()) && incoming().updatedAt == request.time && (
@@ -254,6 +336,7 @@ service cloud.firestore {
         (
           incoming().tableNumber == existing().tableNumber &&
           incoming().qrToken == existing().qrToken &&
+          incoming().status in ['free', 'occupied', 'needs_help'] &&
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'loyaltyPoints', 'updatedAt'])
         )
       );
@@ -261,16 +344,30 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Orders (Self-Order -> Floor Confirm -> KDS Complete -> Split & Pay)
+    // Orders (Guest Create, Running-Tab Re-Order & Split-Pay; Admin Full KDS/Floor)
     // -------------------------------------------------------------------------
     match /orders/{orderId} {
       allow get: if isValidId(orderId);
-      allow list: if resource.data.status in ['pending', 'confirmed', 'preparing', 'ready', 'served', 'paid'];
+      allow list: if isAdmin() || (resource.data.subtotal >= 0 && resource.data.subtotal <= 500000);
       allow create: if isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().status == 'pending');
+        && (
+          isAdmin() ||
+          (
+            incoming().isRush == false &&
+            incoming().bumpedAtMs == 0 &&
+            (
+              incoming().status == 'pending' ||
+              (
+                incoming().status == 'preparing' &&
+                exists(/databases/$(database)/documents/restaurants/spice-garden) &&
+                get(/databases/$(database)/documents/restaurants/spice-garden).data.autoConfirmOrders == true
+              )
+            )
+          )
+        );
       allow update: if isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().createdAt == existing().createdAt
@@ -278,59 +375,62 @@ service cloud.firestore {
         && incoming().qrToken == existing().qrToken
         && incoming().updatedAt == request.time
         && (
+          // Admin has full Floor/KDS control (confirm, cooking, fire mains, rush, bump, recall, serve)
           isAdmin() ||
+          // Action 1: Guest Split & Pay or Pay-by-Item settlement on unpaid order
           (
-            existing().status != 'paid' && (
-              (
-                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'items', 'updatedAt']) &&
-                incoming().status in ['confirmed', 'preparing', 'ready', 'served']
-              ) ||
-              (
-                incoming().diff(existing()).affectedKeys().hasOnly([
-                  'status', 'tipAmount', 'tipPercent', 'totalAmount', 'splitCount', 'paymentMethod', 'updatedAt'
-                ]) &&
-                incoming().status == 'paid' &&
-                incoming().paymentMethod in ['cash', 'bank', 'card', 'upi']
-              )
-            )
+            existing().status != 'paid' &&
+            incoming().isRush == existing().isRush &&
+            incoming().bumpedAtMs == existing().bumpedAtMs &&
+            incoming().estimatedMinutes == existing().estimatedMinutes &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'tipAmount', 'tipPercent', 'totalAmount', 'splitCount',
+              'paymentMethod', 'promoCode', 'discountAmount', 'paidLineIds', 'updatedAt'
+            ]) &&
+            incoming().status in ['pending', 'confirmed', 'preparing', 'ready', 'served', 'paid']
+          ) ||
+          // Action 2: Guest Running Tab Re-order appending additional dishes to unpaid order
+          (
+            existing().status != 'paid' &&
+            incoming().isRush == existing().isRush &&
+            incoming().bumpedAtMs == existing().bumpedAtMs &&
+            incoming().items.size() > existing().items.size() &&
+            incoming().subtotal >= existing().subtotal &&
+            incoming().status in ['pending', 'preparing'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'items', 'subtotal', 'totalAmount', 'notes', 'courseHold', 'status', 'updatedAt'
+            ])
           )
         );
       allow delete: if isAdmin() && isValidId(orderId);
     }
 
     // -------------------------------------------------------------------------
-    // Waiter Calls (One-tap bell -> Floor acknowledges -> Resolved)
+    // Waiter Calls (Guest creates active call; Strictly Admin acknowledges/resolves)
     // -------------------------------------------------------------------------
     match /waiterCalls/{callId} {
       allow get: if isValidId(callId);
-      allow list: if resource.data.status in ['active', 'acknowledged', 'resolved'];
+      allow list: if isAdmin() || (resource.data.tableNumber >= 'T' && resource.data.tableNumber <= 'TZ');
       allow create: if isValidId(callId)
         && isValidWaiterCall(incoming())
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(callId)
+      allow update: if isAdmin()
+        && isValidId(callId)
         && isValidWaiterCall(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().tableId == existing().tableId
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            existing().status != 'resolved' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
-            incoming().status in ['acknowledged', 'resolved']
-          )
-        );
+        && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(callId);
     }
 
     // -------------------------------------------------------------------------
-    // Payments (Immutable payment ledger linked to existing order)
+    // Payments (Immutable payment ledger — Guest create, Admin-only read)
     // -------------------------------------------------------------------------
     match /payments/{paymentId} {
-      allow get: if isValidId(paymentId);
-      allow list: if resource.data.status == 'completed';
+      allow get: if isAdmin() && isValidId(paymentId);
+      allow list: if isAdmin();
       allow create: if isValidId(paymentId)
         && isValidPayment(incoming())
         && incoming().createdAt == request.time
@@ -354,11 +454,11 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Reviews (Post-payment 5-star meal ratings)
+    // Reviews (Post-payment 5-star meal ratings — Guest create, Admin-only read)
     // -------------------------------------------------------------------------
     match /reviews/{reviewId} {
-      allow get: if isValidId(reviewId);
-      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+      allow get: if isAdmin() && isValidId(reviewId);
+      allow list: if isAdmin();
       allow create: if isValidId(reviewId)
         && isValidReview(incoming())
         && incoming().createdAt == request.time
@@ -368,14 +468,44 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Admins (Trusted staff/manager registry)
+    // Promo Codes & Happy Hour Rules (Public read; Strictly Admin-only CRUD)
     // -------------------------------------------------------------------------
-    match /admins/{uid} {
-      allow get: if isAdmin() && isValidId(uid);
+    match /promoCodes/{promoId} {
+      allow get: if isValidId(promoId);
+      allow list: if isAdmin() || (resource.data.value > 0 && resource.data.value <= 50000);
+      allow create: if isAdmin() && isValidId(promoId) && isValidPromoCode(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(promoId) && isValidPromoCode(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(promoId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Walk-in Waitlist Queue (Public read & Guest join; Admin status transitions)
+    // -------------------------------------------------------------------------
+    match /waitlist/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if isAdmin() || (resource.data.partySize >= 1 && resource.data.partySize <= 20);
+      allow create: if isValidId(entryId)
+        && isValidWaitlistEntry(incoming())
+        && incoming().status == 'waiting'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidWaitlistEntry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Admins (Trusted staff/manager roster — Admin-only)
+    // -------------------------------------------------------------------------
+    match /admins/{emailKey} {
+      allow get: if isAdmin() && isValidId(emailKey);
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(uid) && isValidAdmin(incoming()) && incoming().createdAt == request.time;
-      allow update: if isAdmin() && isValidId(uid) && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt;
-      allow delete: if isAdmin() && isValidId(uid);
+      allow create: if isAdmin() && isValidId(emailKey) && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(emailKey) && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(emailKey);
     }
   }
 }

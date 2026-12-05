@@ -1,16 +1,40 @@
 import type {
+  AccentHex,
   MenuItemRecord,
   OrderRecord,
   PaymentRecord,
+  PromoCodeRecord,
   RestaurantConfig,
   ReviewRecord,
   TableRecord,
   WaiterCallRecord,
+  WaitlistEntryRecord,
 } from '../types';
+
+export const ACCENT_PRESETS: { hex: AccentHex; dark: string; label: string }[] = [
+  { hex: '#7D1D34', dark: '#631528', label: 'Deep Burgundy' },
+  { hex: '#1F4E3D', dark: '#173B2E', label: 'Forest Olive' },
+  { hex: '#24346B', dark: '#1B2854', label: 'Royal Indigo' },
+  { hex: '#6B4423', dark: '#523319', label: 'Espresso Gold' },
+];
+
+export const DISH_PHOTO_PRESETS: { label: string; url: string }[] = [
+  { label: 'Paneer Tikka Skewers', url: '/src/assets/images/dish_paneer_tikka_1796383671514.jpg' },
+  { label: 'Saffron Veg Biryani', url: '/src/assets/images/dish_veg_biryani_1796383671941.jpg' },
+  { label: 'Choco Lava Cake', url: '/src/assets/images/dish_choco_lava_cake_1796383670959.jpg' },
+  { label: 'Tandoori Seekh Kebab', url: '/src/assets/images/dish_chicken_seekh_1796383672619.jpg' },
+  { label: 'Fresh Lime & Mango Lassi', url: '/src/assets/images/dish_fresh_lime_lassi_1796383671382.jpg' },
+  { label: 'Crispy Starters & Fries', url: '/src/assets/images/dish_crispy_starters_1796383687840.jpg' },
+];
+
+export const FLOOR_WAITERS = ['Aarav', 'Priya', 'Rohan', 'Maya'];
 
 export const DEFAULT_RESTAURANT: RestaurantConfig = {
   id: 'spice-garden',
   name: 'Spice Garden',
+  tagline: 'Wood-fired tandoor classics & craft coolers — ordered straight from your table.',
+  heroTitle: 'Order, track & split right from your table',
+  accentColor: '#7D1D34',
   wifiSsid: 'SPICE-GARDEN',
   wifiPassword: 'tasty@2026',
   currency: 'INR',
@@ -18,6 +42,8 @@ export const DEFAULT_RESTAURANT: RestaurantConfig = {
   taxRate: 5,
   loyaltyGoal: 500,
   loyaltyRewardText: 'Free dessert at 500 pts',
+  autoConfirmOrders: false,
+  estimatedPrepMinutes: 14,
 };
 
 export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
@@ -32,9 +58,26 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 2,
     sizes: { S: -60, M: 0, L: 90 },
     promoBadge: 'Deal -10%',
-    imageUrl: '/src/assets/images/dish_paneer_tikka_1796307706277.jpg',
+    imageUrl: '/src/assets/images/dish_paneer_tikka_1796383671514.jpg',
     available: true,
     isVeg: true,
+    stockCount: 16,
+    course: 'main',
+    modifiers: [
+      { id: 'mod-cheese', label: 'Extra melted cheese', price: 45 },
+      { id: 'mod-jain', label: 'Jain (No onion / garlic)', price: 0 },
+      { id: 'mod-mint', label: 'Extra mint chutney', price: 20 },
+    ],
+    translations: {
+      hi: {
+        name: 'पनीर टिक्का',
+        description: 'कश्मीरी मिर्च और दही के मसालों में भुना हुआ स्मोकी पनीर टिक्का, पुदीना चटनी के साथ।',
+      },
+      ne: {
+        name: 'पनिर टिक्का',
+        description: 'कश्मीरी खुर्सानी र दहीको मसलामा पोलेको पनिर टिक्का, पुदिनाको अचारसँग।',
+      },
+    },
   },
   {
     id: 'veg-biryani',
@@ -47,9 +90,26 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 3,
     sizes: { S: -50, M: 0, L: 80 },
     promoBadge: 'Combo -15%',
-    imageUrl: '/src/assets/images/dish_veg_biryani_1796307734951.jpg',
+    imageUrl: '/src/assets/images/dish_veg_biryani_1796383671941.jpg',
     available: true,
     isVeg: true,
+    stockCount: 12,
+    course: 'main',
+    modifiers: [
+      { id: 'mod-raita', label: 'Extra cucumber raita', price: 30 },
+      { id: 'mod-nonuts', label: 'No cashews / nut-free', price: 0 },
+      { id: 'mod-ghee', label: 'Desi ghee drizzle', price: 40 },
+    ],
+    translations: {
+      hi: {
+        name: 'वेज दम बिरयानी',
+        description: 'केसर बासमती चावल, ताज़ी सब्ज़ियाँ और खीरे के रायते के साथ धीमी आँच पर पकी बिरयानी।',
+      },
+      ne: {
+        name: 'भेज दम बिरयानी',
+        description: 'केसर बासमती चामल, ताजा तरकारी र राइतासँग पकाइएको सुगन्धित बिरयानी।',
+      },
+    },
   },
   {
     id: 'choco-lava-cake',
@@ -62,9 +122,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 0,
     sizes: { S: 0, M: 40, L: 80 },
     promoBadge: 'Free scoop',
-    imageUrl: '/src/assets/images/dish_choco_lava_cake_1796307705959.jpg',
+    imageUrl: '/src/assets/images/dish_choco_lava_cake_1796383670959.jpg',
     available: true,
     isVeg: false,
+    stockCount: 5,
+    course: 'dessert',
+    modifiers: [
+      { id: 'mod-scoop', label: 'Extra vanilla scoop', price: 50 },
+      { id: 'mod-hazelnut', label: 'Roasted hazelnut crunch', price: 35 },
+    ],
+    translations: {
+      hi: {
+        name: 'चोको लावा केक',
+        description: 'गरम डार्क चॉकलेट लावा केक और वनीला आइसक्रीम का फ्री स्कूप।',
+      },
+      ne: {
+        name: 'चोको लाभा केक',
+        description: 'तातो डार्क चकलेट केक र भ्यानिला आइसक्रिमको निःशुल्क स्कुप।',
+      },
+    },
   },
   {
     id: 'chicken-seekh',
@@ -77,9 +153,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 2,
     sizes: { S: -70, M: 0, L: 110 },
     promoBadge: 'Chef pick',
-    imageUrl: '/src/assets/images/dish_chicken_seekh_1796307709203.jpg',
+    imageUrl: '/src/assets/images/dish_chicken_seekh_1796383672619.jpg',
     available: true,
     isVeg: false,
+    stockCount: 14,
+    course: 'starter',
+    modifiers: [
+      { id: 'mod-butter', label: 'Extra tandoori butter glaze', price: 35 },
+      { id: 'mod-mild', label: 'Mild spice preparation', price: 0 },
+    ],
+    translations: {
+      hi: {
+        name: 'चिकन सीख कबाब',
+        description: 'कोयले पर भुने हुए मसालेदार चिकन सीख कबाब, प्याज और हरी चटनी के साथ।',
+      },
+      ne: {
+        name: 'चिकेन सिख कबाब',
+        description: 'कोइलामा पोलेको मसलेदार चिकेन सिख कबाब र हरियो अचार।',
+      },
+    },
   },
   {
     id: 'spring-roll',
@@ -92,9 +184,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 1,
     sizes: { S: -30, M: 0, L: 60 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_crispy_starters_1796307747446.jpg',
+    imageUrl: '/src/assets/images/dish_crispy_starters_1796383687840.jpg',
     available: true,
     isVeg: true,
+    stockCount: -1,
+    course: 'starter',
+    modifiers: [
+      { id: 'mod-dip', label: 'Extra sweet chili dip', price: 25 },
+      { id: 'mod-jain-sr', label: 'No garlic / onion', price: 0 },
+    ],
+    translations: {
+      hi: {
+        name: 'क्रिस्पी स्प्रिंग रोल',
+        description: 'सब्ज़ियों और नूडल्स से भरे कुरकुरे स्प्रिंग रोल, तीखी चिली डिप के साथ।',
+      },
+      ne: {
+        name: 'क्रिस्पी स्प्रिङ रोल',
+        description: 'तरकारी र नुडल्स भरिएको कुरकुरे स्प्रिङ रोल, चिली सससँग।',
+      },
+    },
   },
   {
     id: 'french-fries',
@@ -107,9 +215,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 1,
     sizes: { S: -30, M: 0, L: 50 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_crispy_starters_1796307747446.jpg',
+    imageUrl: '/src/assets/images/dish_crispy_starters_1796383687840.jpg',
     available: true,
     isVeg: true,
+    stockCount: -1,
+    course: 'starter',
+    modifiers: [
+      { id: 'mod-cheesedip', label: 'Loaded cheddar dip', price: 45 },
+      { id: 'mod-nosalt', label: 'Plain salted (no spice)', price: 0 },
+    ],
+    translations: {
+      hi: {
+        name: 'मसाला फ्रेंच फ्राइज़',
+        description: 'चाट मसाला और भुने जीरे के साथ कुरकुरे फ्रेंच फ्राइज़।',
+      },
+      ne: {
+        name: 'मसला फ्रेन्च फ्राइज',
+        description: 'चाट मसला र जिरा छर्किएको कुरकुरे आलु फ्राइज।',
+      },
+    },
   },
   {
     id: 'veg-pakora',
@@ -122,9 +246,24 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 2,
     sizes: { S: -30, M: 0, L: 50 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_crispy_starters_1796307747446.jpg',
+    imageUrl: '/src/assets/images/dish_crispy_starters_1796383687840.jpg',
     available: true,
     isVeg: true,
+    stockCount: -1,
+    course: 'starter',
+    modifiers: [
+      { id: 'mod-tamarind', label: 'Extra tamarind chutney', price: 20 },
+    ],
+    translations: {
+      hi: {
+        name: 'क्रिस्पी वेज पकौड़ा',
+        description: 'प्याज, पालक और आलू के गरमा-गरम पकौड़े, इमली चटनी के साथ।',
+      },
+      ne: {
+        name: 'क्रिस्पी भेज पकौडा',
+        description: 'प्याज, पालुङ्गो र आलुको तातो पकौडा, इमलीको अचारसँग।',
+      },
+    },
   },
   {
     id: 'tandoori-roti',
@@ -137,9 +276,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 0,
     sizes: { S: 0, M: 0, L: 15 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_paneer_tikka_1796307706277.jpg',
+    imageUrl: '/src/assets/images/dish_paneer_tikka_1796383671514.jpg',
     available: true,
     isVeg: true,
+    stockCount: -1,
+    course: 'main',
+    modifiers: [
+      { id: 'mod-garlic', label: 'Garlic butter finish', price: 15 },
+      { id: 'mod-dry', label: 'No butter (dry)', price: 0 },
+    ],
+    translations: {
+      hi: {
+        name: 'तंदूरी रोटी',
+        description: 'मिट्टी के तंदूर में सिकी हुई मक्खन वाली ताज़ी गेहूँ की रोटी।',
+      },
+      ne: {
+        name: 'तन्दुरी रोटी',
+        description: 'माटोको तन्दुरमा सेकेको मक्खन लगाएको तातो रोटी।',
+      },
+    },
   },
   {
     id: 'fresh-lime',
@@ -152,9 +307,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 0,
     sizes: { S: -15, M: 0, L: 30 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_fresh_lime_lassi_1796307707018.jpg',
+    imageUrl: '/src/assets/images/dish_fresh_lime_lassi_1796383671382.jpg',
     available: true,
     isVeg: true,
+    stockCount: -1,
+    course: 'drink',
+    modifiers: [
+      { id: 'mod-sweet', label: 'Sweet & Salted mix', price: 0 },
+      { id: 'mod-noice', label: 'Less / No ice', price: 0 },
+    ],
+    translations: {
+      hi: {
+        name: 'फ्रेश लाइम सोडा',
+        description: 'ताज़ा नींबू, पुदीना और काले नमक के साथ ठंडा लाइम सोडा।',
+      },
+      ne: {
+        name: 'फ्रेस लाइम सोडा',
+        description: 'ताजा कागती, पुदिना र बिरे नुन मिसाइएको चिसो लाइम सोडा।',
+      },
+    },
   },
   {
     id: 'mango-lassi',
@@ -167,9 +338,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 0,
     sizes: { S: -15, M: 0, L: 30 },
     promoBadge: 'Deal -10%',
-    imageUrl: '/src/assets/images/dish_fresh_lime_lassi_1796307707018.jpg',
+    imageUrl: '/src/assets/images/dish_fresh_lime_lassi_1796383671382.jpg',
     available: true,
     isVeg: true,
+    stockCount: 9,
+    course: 'drink',
+    modifiers: [
+      { id: 'mod-lesssugar', label: 'Less sugar', price: 0 },
+      { id: 'mod-pistachio', label: 'Extra crushed pistachio', price: 25 },
+    ],
+    translations: {
+      hi: {
+        name: 'मैंगो लस्सी',
+        description: 'अल्फांसो आम और गाढ़े दही की मलाईदार लस्सी, पिस्ता के साथ।',
+      },
+      ne: {
+        name: 'म्याङ्गो लस्सी',
+        description: 'पाकेको आँप र दहीको स्वादिष्ट लस्सी, पिस्ता छर्किएको।',
+      },
+    },
   },
   {
     id: 'cold-coffee',
@@ -182,9 +369,25 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 0,
     sizes: { S: -20, M: 0, L: 40 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_fresh_lime_lassi_1796307707018.jpg',
+    imageUrl: '/src/assets/images/dish_fresh_lime_lassi_1796383671382.jpg',
     available: true,
     isVeg: true,
+    stockCount: -1,
+    course: 'drink',
+    modifiers: [
+      { id: 'mod-shot', label: 'Extra espresso shot', price: 40 },
+      { id: 'mod-oat', label: 'Oat milk swap', price: 35 },
+    ],
+    translations: {
+      hi: {
+        name: 'हाउस कोल्ड कॉफी',
+        description: 'क्रीमी मिल्क फोम के साथ चिल्ड एस्प्रेसो कोल्ड कॉफी।',
+      },
+      ne: {
+        name: 'हाउस कोल्ड कफी',
+        description: 'क्रिमी दूधको फिजसँगै चिसो एस्प्रेसो कोल्ड कफी।',
+      },
+    },
   },
   {
     id: 'gulab-jamun',
@@ -197,23 +400,100 @@ export const INITIAL_MENU_ITEMS: MenuItemRecord[] = [
     spiceLevel: 0,
     sizes: { S: -20, M: 0, L: 40 },
     promoBadge: '',
-    imageUrl: '/src/assets/images/dish_choco_lava_cake_1796307705959.jpg',
+    imageUrl: '/src/assets/images/dish_choco_lava_cake_1796383670959.jpg',
     available: true,
     isVeg: true,
+    stockCount: 8,
+    course: 'dessert',
+    modifiers: [
+      { id: 'mod-rabri', label: 'Warm rabri topping', price: 45 },
+    ],
+    translations: {
+      hi: {
+        name: 'गरम गुलाब जामुन',
+        description: 'इलायची और गुलाब जल की चाशनी में डूबे नरम खोया गुलाब जामुन।',
+      },
+      ne: {
+        name: 'तातो गुलाब जामुन',
+        description: 'अलैँची र गुलाब जलको चास्नीमा डुबेको नरम गुलाब जामुन।',
+      },
+    },
   },
 ];
 
 const now = Date.now();
 
 export const INITIAL_TABLES: TableRecord[] = [
-  { id: 'T01', tableNumber: 'T01', label: 'Table 01', seats: 2, qrToken: 'sg-t01-a9k2', status: 'occupied', loyaltyPoints: 180, updatedAtMs: now - 1800000 },
-  { id: 'T02', tableNumber: 'T02', label: 'Table 02', seats: 4, qrToken: 'sg-t02-b4m8', status: 'occupied', loyaltyPoints: 240, updatedAtMs: now - 1200000 },
-  { id: 'T03', tableNumber: 'T03', label: 'Table 03', seats: 4, qrToken: 'sg-t03-c7p1', status: 'free', loyaltyPoints: 90, updatedAtMs: now - 900000 },
-  { id: 'T04', tableNumber: 'T04', label: 'Table 04', seats: 6, qrToken: 'sg-t04-d2r5', status: 'occupied', loyaltyPoints: 310, updatedAtMs: now - 600000 },
-  { id: 'T05', tableNumber: 'T05', label: 'Table 05', seats: 4, qrToken: 'sg-t05-e8t3', status: 'occupied', loyaltyPoints: 150, updatedAtMs: now - 540000 },
-  { id: 'T06', tableNumber: 'T06', label: 'Table 06', seats: 2, qrToken: 'sg-t06-f6v9', status: 'occupied', loyaltyPoints: 210, updatedAtMs: now - 480000 },
-  { id: 'T07', tableNumber: 'T07', label: 'Table 07', seats: 6, qrToken: 'sg-t07-g5x4', status: 'waiter_here', loyaltyPoints: 360, updatedAtMs: now - 120000 },
-  { id: 'T08', tableNumber: 'T08', label: 'Table 08', seats: 4, qrToken: 'sg-t08-h1z7', status: 'occupied', loyaltyPoints: 420, updatedAtMs: now - 300000 },
+  { id: 'T01', tableNumber: 'T01', label: 'Table 01', seats: 2, qrToken: 'sg-t01-a9k2', status: 'occupied', loyaltyPoints: 180, zone: 'Main Hall', assignedWaiter: 'Aarav', posX: 16, posY: 22, shape: 'square', updatedAtMs: now - 1800000 },
+  { id: 'T02', tableNumber: 'T02', label: 'Table 02', seats: 4, qrToken: 'sg-t02-b4m8', status: 'occupied', loyaltyPoints: 240, zone: 'Main Hall', assignedWaiter: 'Aarav', posX: 42, posY: 22, shape: 'rect', updatedAtMs: now - 1200000 },
+  { id: 'T03', tableNumber: 'T03', label: 'Table 03', seats: 4, qrToken: 'sg-t03-c7p1', status: 'free', loyaltyPoints: 90, zone: 'Main Hall', assignedWaiter: 'Priya', posX: 68, posY: 22, shape: 'square', updatedAtMs: now - 900000 },
+  { id: 'T04', tableNumber: 'T04', label: 'Table 04', seats: 6, qrToken: 'sg-t04-d2r5', status: 'occupied', loyaltyPoints: 310, zone: 'Patio', assignedWaiter: 'Priya', posX: 86, posY: 28, shape: 'round', updatedAtMs: now - 600000 },
+  { id: 'T05', tableNumber: 'T05', label: 'Table 05', seats: 4, qrToken: 'sg-t05-e8t3', status: 'occupied', loyaltyPoints: 150, zone: 'Main Hall', assignedWaiter: 'Rohan', posX: 18, posY: 66, shape: 'square', updatedAtMs: now - 540000 },
+  { id: 'T06', tableNumber: 'T06', label: 'Table 06', seats: 2, qrToken: 'sg-t06-f6v9', status: 'occupied', loyaltyPoints: 210, zone: 'Patio', assignedWaiter: 'Rohan', posX: 42, posY: 66, shape: 'square', updatedAtMs: now - 480000 },
+  { id: 'T07', tableNumber: 'T07', label: 'Table 07', seats: 6, qrToken: 'sg-t07-g5x4', status: 'waiter_here', loyaltyPoints: 360, zone: 'VIP', assignedWaiter: 'Maya', posX: 66, posY: 66, shape: 'round', updatedAtMs: now - 120000 },
+  { id: 'T08', tableNumber: 'T08', label: 'Table 08', seats: 4, qrToken: 'sg-t08-h1z7', status: 'occupied', loyaltyPoints: 420, zone: 'VIP', assignedWaiter: 'Maya', posX: 86, posY: 68, shape: 'rect', updatedAtMs: now - 300000 },
+];
+
+export const INITIAL_PROMO_CODES: PromoCodeRecord[] = [
+  {
+    id: 'promo-welcome10',
+    code: 'WELCOME10',
+    label: '10% off table orders above ₹300',
+    type: 'percent',
+    value: 10,
+    minOrder: 300,
+    happyHourStart: -1,
+    happyHourEnd: -1,
+    active: true,
+    updatedAtMs: now - 86400000,
+  },
+  {
+    id: 'promo-happyhour15',
+    code: 'HAPPY15',
+    label: 'Happy Hour 15% off (4 PM – 7 PM)',
+    type: 'percent',
+    value: 15,
+    minOrder: 200,
+    happyHourStart: 16,
+    happyHourEnd: 19,
+    active: true,
+    updatedAtMs: now - 86400000,
+  },
+  {
+    id: 'promo-flat100',
+    code: 'FEAST100',
+    label: 'Flat ₹100 off group bills over ₹1,000',
+    type: 'flat',
+    value: 100,
+    minOrder: 1000,
+    happyHourStart: -1,
+    happyHourEnd: -1,
+    active: true,
+    updatedAtMs: now - 86400000,
+  },
+];
+
+export const INITIAL_WAITLIST: WaitlistEntryRecord[] = [
+  {
+    id: 'wl-1',
+    guestName: 'Ananya Sharma',
+    partySize: 4,
+    contactNote: 'Patio preferred',
+    status: 'waiting',
+    estimatedWaitMins: 12,
+    createdAtMs: now - 420000,
+    updatedAtMs: now - 420000,
+  },
+  {
+    id: 'wl-2',
+    guestName: 'Vikram Patel',
+    partySize: 2,
+    contactNote: 'Quiet booth',
+    status: 'notified',
+    estimatedWaitMins: 5,
+    createdAtMs: now - 780000,
+    updatedAtMs: now - 120000,
+  },
 ];
 
 export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
@@ -224,13 +504,21 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     tableNumber: 'T07',
     qrToken: 'sg-t07-g5x4',
     status: 'preparing',
+    isRush: false,
+    estimatedMinutes: 14,
+    bumpedAtMs: 0,
+    notes: 'Less oil on starters, serve drinks immediately',
+    courseHold: true,
+    promoCode: '',
+    discountAmount: 0,
+    paidLineIds: [],
     items: [
-      { lineId: 'l-1', menuItemId: 'paneer-tikka', name: 'Paneer Tikka', quantity: 2, size: 'M', unitPrice: 329, station: 'grill', stationStatus: 'cooking' },
-      { lineId: 'l-2', menuItemId: 'veg-biryani', name: 'Veg Biryani', quantity: 1, size: 'M', unitPrice: 289, station: 'grill', stationStatus: 'cooking' },
-      { lineId: 'l-3', menuItemId: 'fresh-lime', name: 'Fresh Lime Soda', quantity: 4, size: 'M', unitPrice: 90, station: 'bar', stationStatus: 'cooking' },
-      { lineId: 'l-4', menuItemId: 'tandoori-roti', name: 'Tandoori Roti', quantity: 4, size: 'M', unitPrice: 30, station: 'grill', stationStatus: 'queued' },
-      { lineId: 'l-5', menuItemId: 'choco-lava-cake', name: 'Choco Lava Cake', quantity: 2, size: 'S', unitPrice: 159, station: 'fry', stationStatus: 'queued' },
-      { lineId: 'l-6', menuItemId: 'mango-lassi', name: 'Mango Lassi', quantity: 3, size: 'M', unitPrice: 85, station: 'bar', stationStatus: 'cooking' },
+      { lineId: 'l-1', menuItemId: 'paneer-tikka', name: 'Paneer Tikka', quantity: 2, size: 'M', unitPrice: 329, station: 'grill', stationStatus: 'cooking', course: 'main', held: true, modifiers: ['Extra mint chutney'], note: 'Medium char' },
+      { lineId: 'l-2', menuItemId: 'veg-biryani', name: 'Veg Biryani', quantity: 1, size: 'M', unitPrice: 289, station: 'grill', stationStatus: 'queued', course: 'main', held: true, modifiers: ['No cashews / nut-free'] },
+      { lineId: 'l-3', menuItemId: 'fresh-lime', name: 'Fresh Lime Soda', quantity: 4, size: 'M', unitPrice: 90, station: 'bar', stationStatus: 'done', course: 'drink' },
+      { lineId: 'l-4', menuItemId: 'tandoori-roti', name: 'Tandoori Roti', quantity: 4, size: 'M', unitPrice: 30, station: 'grill', stationStatus: 'queued', course: 'main', held: true },
+      { lineId: 'l-5', menuItemId: 'choco-lava-cake', name: 'Choco Lava Cake', quantity: 2, size: 'S', unitPrice: 159, station: 'fry', stationStatus: 'queued', course: 'dessert', held: true },
+      { lineId: 'l-6', menuItemId: 'mango-lassi', name: 'Mango Lassi', quantity: 3, size: 'M', unitPrice: 85, station: 'bar', stationStatus: 'cooking', course: 'drink', modifiers: ['Less sugar'] },
     ],
     subtotal: 2000,
     tipAmount: 0,
@@ -238,7 +526,7 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     totalAmount: 2000,
     splitCount: 4,
     paymentMethod: 'none',
-    createdAtMs: now - 253000, // 04:13 elapsed
+    createdAtMs: now - 253000,
     updatedAtMs: now - 120000,
   },
   {
@@ -248,9 +536,17 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     tableNumber: 'T05',
     qrToken: 'sg-t05-e8t3',
     status: 'preparing',
+    isRush: true,
+    estimatedMinutes: 10,
+    bumpedAtMs: 0,
+    notes: 'Guest has flight in 45 min',
+    courseHold: false,
+    promoCode: '',
+    discountAmount: 0,
+    paidLineIds: [],
     items: [
-      { lineId: 'l-7', menuItemId: 'french-fries', name: 'Masala French Fries', quantity: 2, size: 'M', unitPrice: 149, station: 'fry', stationStatus: 'cooking' },
-      { lineId: 'l-8', menuItemId: 'spring-roll', name: 'Crispy Spring Roll', quantity: 3, size: 'M', unitPrice: 189, station: 'fry', stationStatus: 'queued' },
+      { lineId: 'l-7', menuItemId: 'french-fries', name: 'Masala French Fries', quantity: 2, size: 'M', unitPrice: 149, station: 'fry', stationStatus: 'cooking', course: 'starter', modifiers: ['Loaded cheddar dip'] },
+      { lineId: 'l-8', menuItemId: 'spring-roll', name: 'Crispy Spring Roll', quantity: 3, size: 'M', unitPrice: 189, station: 'fry', stationStatus: 'queued', course: 'starter' },
     ],
     subtotal: 865,
     tipAmount: 0,
@@ -258,7 +554,7 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     totalAmount: 865,
     splitCount: 2,
     paymentMethod: 'none',
-    createdAtMs: now - 172000, // 02:52 elapsed
+    createdAtMs: now - 172000,
     updatedAtMs: now - 90000,
   },
   {
@@ -268,8 +564,16 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     tableNumber: 'T03',
     qrToken: 'sg-t03-c7p1',
     status: 'confirmed',
+    isRush: false,
+    estimatedMinutes: 12,
+    bumpedAtMs: 0,
+    notes: '',
+    courseHold: false,
+    promoCode: '',
+    discountAmount: 0,
+    paidLineIds: [],
     items: [
-      { lineId: 'l-9', menuItemId: 'chicken-seekh', name: 'Chicken Seekh Kebab', quantity: 1, size: 'M', unitPrice: 349, station: 'grill', stationStatus: 'queued' },
+      { lineId: 'l-9', menuItemId: 'chicken-seekh', name: 'Chicken Seekh Kebab', quantity: 1, size: 'M', unitPrice: 349, station: 'grill', stationStatus: 'queued', course: 'starter' },
     ],
     subtotal: 349,
     tipAmount: 0,
@@ -277,7 +581,7 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     totalAmount: 349,
     splitCount: 1,
     paymentMethod: 'none',
-    createdAtMs: now - 97000, // 01:37 elapsed
+    createdAtMs: now - 97000,
     updatedAtMs: now - 60000,
   },
   {
@@ -287,8 +591,16 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     tableNumber: 'T08',
     qrToken: 'sg-t08-h1z7',
     status: 'confirmed',
+    isRush: false,
+    estimatedMinutes: 10,
+    bumpedAtMs: 0,
+    notes: '',
+    courseHold: false,
+    promoCode: '',
+    discountAmount: 0,
+    paidLineIds: [],
     items: [
-      { lineId: 'l-10', menuItemId: 'veg-pakora', name: 'Crispy Veg Pakora', quantity: 1, size: 'M', unitPrice: 159, station: 'fry', stationStatus: 'queued' },
+      { lineId: 'l-10', menuItemId: 'veg-pakora', name: 'Crispy Veg Pakora', quantity: 1, size: 'M', unitPrice: 159, station: 'fry', stationStatus: 'queued', course: 'starter' },
     ],
     subtotal: 159,
     tipAmount: 0,
@@ -296,27 +608,8 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     totalAmount: 159,
     splitCount: 1,
     paymentMethod: 'none',
-    createdAtMs: now - 49000, // 00:49 elapsed
+    createdAtMs: now - 49000,
     updatedAtMs: now - 40000,
-  },
-  {
-    id: 'ord-128',
-    orderNumber: '#128',
-    tableId: 'T02',
-    tableNumber: 'T02',
-    qrToken: 'sg-t02-b4m8',
-    status: 'confirmed',
-    items: [
-      { lineId: 'l-11', menuItemId: 'cold-coffee', name: 'House Cold Coffee', quantity: 2, size: 'M', unitPrice: 139, station: 'bar', stationStatus: 'queued' },
-    ],
-    subtotal: 278,
-    tipAmount: 0,
-    tipPercent: 0,
-    totalAmount: 278,
-    splitCount: 2,
-    paymentMethod: 'none',
-    createdAtMs: now - 75000, // 01:15 elapsed
-    updatedAtMs: now - 50000,
   },
   {
     id: 'ord-123',
@@ -325,8 +618,16 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     tableNumber: 'T04',
     qrToken: 'sg-t04-d2r5',
     status: 'preparing',
+    isRush: false,
+    estimatedMinutes: 8,
+    bumpedAtMs: 0,
+    notes: '',
+    courseHold: false,
+    promoCode: '',
+    discountAmount: 0,
+    paidLineIds: [],
     items: [
-      { lineId: 'l-12', menuItemId: 'fresh-lime', name: 'Fresh Lime Soda', quantity: 4, size: 'M', unitPrice: 90, station: 'bar', stationStatus: 'cooking' },
+      { lineId: 'l-12', menuItemId: 'fresh-lime', name: 'Fresh Lime Soda', quantity: 4, size: 'M', unitPrice: 90, station: 'bar', stationStatus: 'cooking', course: 'drink' },
     ],
     subtotal: 360,
     tipAmount: 0,
@@ -334,7 +635,7 @@ export const INITIAL_SAMPLE_ORDERS: OrderRecord[] = [
     totalAmount: 360,
     splitCount: 2,
     paymentMethod: 'none',
-    createdAtMs: now - 306000, // 05:06 elapsed (red urgency!)
+    createdAtMs: now - 306000,
     updatedAtMs: now - 200000,
   },
 ];

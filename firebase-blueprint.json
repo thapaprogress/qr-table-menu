@@ -2,10 +2,13 @@
   "entities": {
     "Restaurant": {
       "title": "Restaurant",
-      "description": "Core restaurant profile, guest Wi-Fi credentials, currency, and tax configuration.",
+      "description": "Admin-managed storefront CMS profile, branding theme, Wi-Fi credentials, loyalty goal, and auto-confirm kitchen setting.",
       "type": "object",
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "heroTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "accentColor": { "type": "string", "enum": ["#7D1D34", "#1F4E3D", "#24346B", "#6B4423"] },
         "wifiSsid": { "type": "string", "minLength": 1, "maxLength": 64 },
         "wifiPassword": { "type": "string", "minLength": 1, "maxLength": 64 },
         "currency": { "type": "string", "enum": ["INR", "USD", "EUR", "GBP"] },
@@ -13,28 +16,50 @@
         "taxRate": { "type": "number" },
         "loyaltyGoal": { "type": "number" },
         "loyaltyRewardText": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "autoConfirmOrders": { "type": "boolean" },
+        "estimatedPrepMinutes": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "wifiSsid", "wifiPassword", "currency", "currencySymbol", "taxRate", "loyaltyGoal", "loyaltyRewardText", "updatedAt"]
+      "required": [
+        "name",
+        "tagline",
+        "heroTitle",
+        "accentColor",
+        "wifiSsid",
+        "wifiPassword",
+        "currency",
+        "currencySymbol",
+        "taxRate",
+        "loyaltyGoal",
+        "loyaltyRewardText",
+        "autoConfirmOrders",
+        "estimatedPrepMinutes",
+        "updatedAt"
+      ]
     },
     "Table": {
       "title": "Table",
-      "description": "Physical dining table with QR token, live floor status, and loyalty balance.",
+      "description": "Physical dining table with QR token, live floor status, zone, waiter assignment, visual floor layout coordinates, and loyalty balance.",
       "type": "object",
       "properties": {
-        "tableNumber": { "type": "string", "pattern": "^T0[1-9]|T[1-9][0-9]$", "maxLength": 6 },
+        "tableNumber": { "type": "string", "pattern": "^T[0-9]{1,3}$", "maxLength": 6 },
         "label": { "type": "string", "minLength": 1, "maxLength": 24 },
         "seats": { "type": "number" },
         "qrToken": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 4, "maxLength": 40 },
         "status": { "type": "string", "enum": ["free", "occupied", "needs_help", "waiter_here"] },
         "loyaltyPoints": { "type": "number" },
+        "zone": { "type": "string", "enum": ["Main Hall", "Patio", "VIP"] },
+        "assignedWaiter": { "type": "string", "maxLength": 40 },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "shape": { "type": "string", "enum": ["square", "round", "rect"] },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["tableNumber", "label", "seats", "qrToken", "status", "loyaltyPoints", "updatedAt"]
     },
     "MenuItem": {
       "title": "MenuItem",
-      "description": "Dish or beverage available on the Guest QR Menu with kitchen station routing.",
+      "description": "Admin-managed dish or beverage available on the Guest QR Menu with kitchen station routing, modifiers, daily stock, custom photo, and multi-language translations.",
       "type": "object",
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -46,16 +71,20 @@
         "spiceLevel": { "type": "number" },
         "sizes": { "type": "object" },
         "promoBadge": { "type": "string", "maxLength": 32 },
-        "imageUrl": { "type": "string", "maxLength": 240 },
+        "imageUrl": { "type": "string", "maxLength": 120000 },
         "available": { "type": "boolean" },
         "isVeg": { "type": "boolean" },
+        "stockCount": { "type": "number" },
+        "modifiers": { "type": "array" },
+        "course": { "type": "string", "enum": ["starter", "main", "dessert", "drink"] },
+        "translations": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "category", "price", "station", "allergens", "spiceLevel", "sizes", "available", "isVeg", "updatedAt"]
+      "required": ["name", "description", "category", "price", "station", "allergens", "spiceLevel", "sizes", "promoBadge", "imageUrl", "available", "isVeg", "updatedAt"]
     },
     "Order": {
       "title": "Order",
-      "description": "Table self-order ticket routed through staff confirmation to Kitchen Display stations.",
+      "description": "Live table self-order ticket with KDS rush priority, course holding, kitchen notes, modifiers, running tab re-orders, pay-by-item tracking, promo discounts, and guest ETA.",
       "type": "object",
       "properties": {
         "orderNumber": { "type": "string", "minLength": 2, "maxLength": 12 },
@@ -63,6 +92,9 @@
         "tableNumber": { "type": "string", "minLength": 2, "maxLength": 10 },
         "qrToken": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 40 },
         "status": { "type": "string", "enum": ["pending", "confirmed", "preparing", "ready", "served", "paid"] },
+        "isRush": { "type": "boolean" },
+        "estimatedMinutes": { "type": "number" },
+        "bumpedAtMs": { "type": "number" },
         "items": { "type": "array" },
         "subtotal": { "type": "number" },
         "tipAmount": { "type": "number" },
@@ -70,14 +102,37 @@
         "totalAmount": { "type": "number" },
         "splitCount": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["none", "cash", "bank", "card", "upi"] },
+        "notes": { "type": "string", "maxLength": 200 },
+        "courseHold": { "type": "boolean" },
+        "promoCode": { "type": "string", "maxLength": 32 },
+        "discountAmount": { "type": "number" },
+        "paidLineIds": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["orderNumber", "tableId", "tableNumber", "qrToken", "status", "items", "subtotal", "tipAmount", "tipPercent", "totalAmount", "splitCount", "paymentMethod", "createdAt", "updatedAt"]
+      "required": [
+        "orderNumber",
+        "tableId",
+        "tableNumber",
+        "qrToken",
+        "status",
+        "isRush",
+        "estimatedMinutes",
+        "bumpedAtMs",
+        "items",
+        "subtotal",
+        "tipAmount",
+        "tipPercent",
+        "totalAmount",
+        "splitCount",
+        "paymentMethod",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "WaiterCall": {
       "title": "WaiterCall",
-      "description": "One-tap call waiter request with live two-way status between Guest phone and Floor tablet.",
+      "description": "One-tap call waiter request created by Guest and acknowledged/resolved exclusively by Admin/Staff.",
       "type": "object",
       "properties": {
         "tableId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 16 },
@@ -140,36 +195,69 @@
     },
     "Admin": {
       "title": "Admin",
-      "description": "Trusted admin role assignment document keyed by Firebase Auth UID.",
+      "description": "Trusted admin/manager roster keyed by normalized email identifier.",
       "type": "object",
       "properties": {
         "email": { "type": "string", "format": "email", "maxLength": 120 },
-        "role": { "type": "string", "enum": ["admin", "manager", "staff"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["owner", "admin", "kitchen_lead"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["email", "role", "createdAt"]
+      "required": ["email", "name", "role", "createdAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Admin-managed percentage/flat discount coupons and scheduled happy hour rules.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9_\\-]+$", "minLength": 3, "maxLength": 24 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["percent", "flat"] },
+        "value": { "type": "number" },
+        "minOrder": { "type": "number" },
+        "happyHourStart": { "type": "number" },
+        "happyHourEnd": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "label", "type", "value", "minOrder", "happyHourStart", "happyHourEnd", "active", "updatedAt"]
+    },
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Walk-in guest waitlist entry for live front-desk queue management.",
+      "type": "object",
+      "properties": {
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "partySize": { "type": "number" },
+        "contactNote": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["waiting", "notified", "seated", "cancelled"] },
+        "estimatedWaitMins": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guestName", "partySize", "contactNote", "status", "estimatedWaitMins", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
     "/restaurants/{restaurantId}": {
       "schema": { "$ref": "#/entities/Restaurant" },
-      "description": "Restaurant configuration including Wi-Fi credentials and loyalty goal."
+      "description": "Storefront CMS configuration, Wi-Fi, loyalty, theme, and auto-confirm toggle."
     },
     "/tables/{tableId}": {
       "schema": { "$ref": "#/entities/Table" },
-      "description": "Live dining room tables (T01–T08) with QR tokens and statuses."
+      "description": "Live dining room tables with QR tokens, zones, assigned waiters, visual positions, and statuses."
     },
     "/menuItems/{itemId}": {
       "schema": { "$ref": "#/entities/MenuItem" },
-      "description": "Menu catalog with categories, allergens, spice levels, sizes, deals, and KDS station tags."
+      "description": "Admin-managed menu catalog with modifiers, stock counts, translations, custom photos, and KDS station routing."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Live table orders routed through Floor confirmation to KDS stations."
+      "description": "Live table orders with rush priority, course holding, notes, running tab re-orders, pay-by-item, and ETA tracking."
     },
     "/waiterCalls/{callId}": {
       "schema": { "$ref": "#/entities/WaiterCall" },
-      "description": "Real-time guest waiter bell calls and staff acknowledgment state."
+      "description": "Real-time guest waiter bell calls and admin acknowledgment state."
     },
     "/payments/{paymentId}": {
       "schema": { "$ref": "#/entities/Payment" },
@@ -177,15 +265,23 @@
     },
     "/receipts/{receiptId}": {
       "schema": { "$ref": "#/entities/Receipt" },
-      "description": "Isolated PII email receipt records accessible only to verified admins."
+      "description": "Isolated PII email receipt records accessible strictly to verified admins."
     },
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/Review" },
       "description": "Post-payment 5-star guest reviews."
     },
-    "/admins/{uid}": {
+    "/admins/{emailKey}": {
       "schema": { "$ref": "#/entities/Admin" },
-      "description": "Trusted staff/admin role directory."
+      "description": "Trusted admin access roster checked by Firestore security rules."
+    },
+    "/promoCodes/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Discount promo codes and scheduled happy hour rules."
+    },
+    "/waitlist/{entryId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Walk-in guest live waitlist queue."
     }
   }
 }
